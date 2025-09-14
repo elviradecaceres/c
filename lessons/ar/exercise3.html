@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Spanish Conjugation Spinner — AR Verbs Last Exercise</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
+    .wheel-container { display: inline-block; margin: 0 15px; }
+    .wheel {
+      border: 3px solid #4CAF50; border-radius: 10px;
+      padding: 20px; width: 160px; height: 80px;
+      font-size: 28px; font-weight: bold;
+      display: flex; align-items: center; justify-content: center;
+      background: #e8f5e9; box-shadow: 2px 2px 10px #a5d6a7;
+    }
+    .wheel-buttons {
+      width: 160px;
+      margin: 6px auto 0;
+      display: flex;
+      justify-content: space-between;
+    }
+    button {
+      font-size: 14px;
+      padding: 6px 10px;
+      cursor: pointer;
+      border-radius: 5px;
+      border: 1px solid #4CAF50;
+      background: #81c784; color: white;
+    }
+    button:hover { background: #66bb6a; }
+    h1 { margin-bottom: 8px; color: #2e7d32; }
+    #prompt { font-size: 20px; margin: 12px 0 22px; color: #1565c0; font-weight: 700; }
+    #combined { margin-top: 18px; font-size: 26px; font-weight: bold; color: #1b5e20; }
+    #message { font-size: 16px; margin-top: 16px; min-height: 80px; max-width: 720px; margin-left:auto; margin-right:auto; }
+    .endings-box {
+      margin-top: 10px; padding: 10px; border: 2px solid #999; display: inline-block;
+      background: #fff; font-size: 14px; text-align: left;
+    }
+    .correct { color: green; font-weight: 700; }
+    .wrong { color: red; font-weight: 700; }
+    #scoreboard { margin-top: 14px; font-size: 16px; font-weight: bold; }
+    #timer { font-size: 18px; margin-top: 8px; color: #d32f2f; }
+    .controls { margin-top: 12px; }
+    #history { margin-top: 18px; font-size: 14px; text-align: left; max-width: 400px; margin-left:auto; margin-right:auto; }
+    #history h2 { font-size: 16px; margin-bottom: 6px; }
+    #history ul { padding-left: 20px; }
+  </style>
+</head>
+<body>
+
+  <h1>Spanish Conjugation Spinner — AR Verbs</h1>
+  <div id="prompt">Translate: I speak</div>
+
+  <div class="wheel-container">
+    <div class="wheel" id="display-subject"></div>
+    <div class="wheel-buttons">
+      <button onclick="backWheel('subject')">Back</button>
+      <button onclick="stepWheel('subject')">Next</button>
+    </div>
+  </div>
+
+  <div class="wheel-container">
+    <div class="wheel" id="display-verbstem"></div>
+    <div class="wheel-buttons">
+      <button onclick="backWheel('verbstem')">Back</button>
+      <button onclick="stepWheel('verbstem')">Next</button>
+    </div>
+  </div>
+
+  <div class="wheel-container">
+    <div class="wheel" id="display-ending"></div>
+    <div class="wheel-buttons">
+      <button onclick="backWheel('ending')">Back</button>
+      <button onclick="stepWheel('ending')">Next</button>
+    </div>
+  </div>
+
+  <div id="combined"></div>
+
+  <div class="controls">
+    <button id="submitBtn" onclick="checkAnswer()">Submit</button>
+    <button onclick="newPrompt()">New Prompt</button>
+    <button onclick="setWheelsToCorrect()">Show Correct</button>
+  </div>
+
+  <div id="message"></div>
+
+  <div id="scoreboard">✅ Correct: 0 | ❌ Wrong: 0</div>
+
+  <div style="margin-top:10px;">
+    <button onclick="startTimer(60)">1 min</button>
+    <button onclick="startTimer(120)">2 min</button>
+    <button onclick="startTimer(180)">3 min</button>
+  </div>
+  <div id="timer"></div>
+
+  <div id="history">
+    <h2>Session Results</h2>
+    <ul id="history-list"></ul>
+  </div>
+
+<script>
+/* ----------------- Full spinner JavaScript ----------------- */
+/* Copyed exactly from your original working code */
+function shuffle(arr){ return arr.sort(()=>Math.random()-0.5); }
+
+const wheels = {
+  subject: { items: shuffle(['yo','tú','él','ella','usted','nosotros','nosotras','vosotros','vosotras','ellos','ellas','ustedes']), currentIndex:0, displayId:'display-subject'},
+  verbstem: { items: shuffle(['habl','estudi','trabaj','camin','desayun']), currentIndex:0, displayId:'display-verbstem'},
+  ending: { items: shuffle(['-o','-as','-a','-amos','-áis','-an']), currentIndex:0, displayId:'display-ending'}
+};
+
+const correctEndings = {
+  "yo":"-o","tú":"-as","él":"-a","ella":"-a","usted":"-a",
+  "nosotros":"-amos","nosotras":"-amos",
+  "vosotros":"-áis","vosotras":"-áis",
+  "ellos":"-an","ellas":"-an","ustedes":"-an"
+};
+
+const subjectTranslations = {
+  "yo":"I","tú":"you","él":"he","ella":"she","usted":"you (formal)",
+  "nosotros":"we","nosotras":"we","vosotros":"you (plural)","vosotras":"you (plural)",
+  "ellos":"they","ellas":"they","ustedes":"you (plural, formal)"
+};
+
+const verbData = {
+  "habl": { base: "speak", third: "speaks" },
+  "estudi": { base: "study", third: "studies" },
+  "trabaj": { base: "work", third: "works" },
+  "camin": { base: "walk", third: "walks" },
+  "desayun": { base: "have breakfast", third: "has breakfast" }
+};
+
+let currentPrompt = null;         
+let promptAnswered = false;       
+let correctCount = 0;
+let wrongCount = 0;
+
+let timerInterval = null;
+let timeRemaining = 0;
+let timerActive = false;
+
+let historyLog = [];
+let lastDuration = 0;
+
+function updateDisplay(wheelName) {
+  const wheel = wheels[wheelName];
+  document.getElementById(wheel.displayId).textContent = wheel.items[wheel.currentIndex];
+  updateCombined();
+}
+
+function updateCombined() {
+  const s = wheels.subject.items[wheels.subject.currentIndex];
+  const v = wheels.verbstem.items[wheels.verbstem.currentIndex];
+  const e = wheels.ending.items[wheels.ending.currentIndex];
+  document.getElementById('combined').textContent = `${s} ${v}${e.replace("-","")}`;
+}
+
+function englishPrompt(subject, stem) {
+  const subjEng = subjectTranslations[subject];
+  const v = verbData[stem];
+  const useThird = (subject === 'él' || subject === 'ella');
+  const verbEng = useThird ? v.third : v.base;
+  return `${subjEng} ${verbEng}`;
+}
+
+function sameGroup(a,b) {
+  const groups = [['nosotros','nosotras'],['ellos','ellas'],['vosotros','vosotras']];
+  return a === b || groups.some(g => g.includes(a) && g.includes(b));
+}
+
+function endingsTable() {
+  return `<div class="endings-box"><b>-AR endings</b><br>
+    yo → -o<br>
+    tú → -as<br>
+    él/ella/usted → -a<br>
+    nosotros/nosotras → -amos<br>
+    vosotros/vosotras → -áis<br>
+    ellos/ellas/ustedes → -an
+  </div>`;
+}
+
+function updateScoreboard() {
+  document.getElementById('scoreboard').textContent = `✅ Correct: ${correctCount} | ❌ Wrong: ${wrongCount}`;
+}
+
+function speakSpanish(text) {
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'es-ES';
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+function newPrompt() {
+  promptAnswered = false;
+  const subjects = Object.keys(subjectTranslations);
+  const verbs = Object.keys(verbData);
+  const subj = subjects[Math.floor(Math.random() * subjects.length)];
+  const stem = verbs[Math.floor(Math.random() * verbs.length)];
+  currentPrompt = { subject: subj, stem: stem };
+  document.getElementById('prompt').textContent = "Translate: " + englishPrompt(subj, stem);
+  document.getElementById('message').innerHTML = "";
+}
+
+function setWheelsToCorrect() {
+  if (!currentPrompt) return;
+  wheels.subject.currentIndex = wheels.subject.items.indexOf(currentPrompt.subject);
+  wheels.verbstem.currentIndex = wheels.verbstem.items.indexOf(currentPrompt.stem);
+  wheels.ending.currentIndex = wheels.ending.items.indexOf(correctEndings[currentPrompt.subject]);
+  for (const k in wheels) updateDisplay(k);
+  promptAnswered = true;
+  const correctForm = `${currentPrompt.subject} ${currentPrompt.stem}${correctEndings[currentPrompt.subject].replace('-','')}`;
+  speakSpanish(correctForm);
+}
+
+function checkAnswer() {
+  if (!currentPrompt) return;
+  if (promptAnswered) {
+    document.getElementById('message').innerHTML = "Already answered. Click <b>New Prompt</b>.";
+    return;
+  }
+
+  const s = wheels.subject.items[wheels.subject.currentIndex];
+  const v = wheels.verbstem.items[wheels.verbstem.currentIndex];
+  const e = wheels.ending.items[wheels.ending.currentIndex];
+  const correctE = correctEndings[currentPrompt.subject];
+  const selectedForm = `${v}${e.replace("-","")}`;
+  const expectedForm = `${currentPrompt.stem}${correctE.replace("-","")}`;
+
+  const okS = (s === currentPrompt.subject) || sameGroup(s, currentPrompt.subject);
+  const okV = (v === currentPrompt.stem);
+  const okE = (e === correctE);
+
+  if (okS && okV && okE) {
+    document.getElementById('message').innerHTML = `✅ <span class="correct">Correct!</span><br>${s} ${selectedForm} = ${englishPrompt(s,v)}`;
+    if (timerActive) correctCount++;
+    updateScoreboard();
+    speakSpanish(`${s} ${selectedForm}`);
+  } else {
+    let msg = `❌ <span class="wrong">Incorrect.</span><br>`;
+    if (!okV) msg += `• Wrong verb stem (expected <b>${currentPrompt.stem}</b>)<br>`;
+    if (!okS) msg += `• Wrong subject (expected <b>${currentPrompt.subject}</b>)<br>`;
+    if (!okE) msg += `• Wrong ending (expected <b>${correctE}</b>)<br>` + endingsTable();
+    msg += `<br>Correct: <b>${currentPrompt.subject} ${expectedForm}</b> = ${englishPrompt(currentPrompt.subject, currentPrompt.stem)}`;
+    if (timerActive) wrongCount++;
+    updateScoreboard();
+    document.getElementById('message').innerHTML = msg;
+  }
+
+  promptAnswered = true;
+}
+
+function stepWheel(name) {
+  wheels[name].currentIndex = (wheels[name].currentIndex + 1) % wheels[name].items.length;
+  updateDisplay(name);
+}
+function backWheel(name) {
+  wheels[name].currentIndex = (wheels[name].currentIndex - 1 + wheels[name].items.length) % wheels[name].items.length;
+  updateDisplay(name);
+}
+
+function startTimer(seconds) {
+  if (timerInterval) clearInterval(timerInterval);
+  correctCount = 0; wrongCount = 0;
+  updateScoreboard();
+  promptAnswered = false;
+  timeRemaining = seconds;
+  lastDuration = seconds;
+  timerActive = true;
+  updateTimerDisplay();
+
+  timerInterval = setInterval(() => {
+    timeRemaining--;
+    if (timeRemaining <= 0) {
+      clearInterval(timerInterval);
+      timerActive = false;
+      timeRemaining = 0;
+      historyLog.push({ duration: lastDuration, correct: correctCount, wrong: wrongCount });
+      renderHistory();
+      document.getElementById('timer').textContent = "⏰ Time's up!";
+    } else {
+      updateTimerDisplay();
+    }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timeRemaining / 60);
+  const s = timeRemaining % 60;
+  document.getElementById('timer').textContent = `Time: ${m}:${s.toString().padStart(2,'0')}`;
+}
+
+function renderHistory() {
+  const ul = document.getElementById('history-list');
+  ul.innerHTML = "";
+  historyLog.forEach((round, i) => {
+    const mins = round.duration / 60;
+    const li = document.createElement('li');
+    li.textContent = `Round ${i+1} (${mins} min): ✅ ${round.correct} | ❌ ${round.wrong}`;
+    ul.appendChild(li);
+  });
+}
+
+/* ----------------- Init ----------------- */
+for (const k in wheels) updateDisplay(k);
+newPrompt();
+updateScoreboard();
+</script>
+
+<!-- Navigation buttons -->
+<div style="text-align:center; margin-top:1rem;">
+  <a href="exercise1.html">⬅ Back</a>
+  <button onclick="finishLesson()">Finish Lesson ➡</button>
+</div>
+
+<script>
+function finishLesson() {
+  localStorage.setItem('ar','completed');
+  window.location.href='../../index.html';
+}
+</script>
+
+</body>
+</html>

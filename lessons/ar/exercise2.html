@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Exercise 3 - Translation / Fill-in-the-Blank</title>
+<style>
+body { font-family: sans-serif; padding: 20px; background: #f0f0f0; }
+h1 { color: #333; }
+section { background: #fff; padding: 15px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+input { padding: 5px; margin: 0 5px; border-radius: 4px; border: 1px solid #ccc; width: 100px; display:inline-block; }
+button { padding: 5px 10px; border-radius: 4px; margin-top: 10px; cursor: pointer; }
+.correct { border: 2px solid green; }
+.wrong { border: 2px solid red; }
+canvas { position: fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; }
+.sentence { margin-bottom: 15px; }
+</style>
+</head>
+<body>
+
+<h1>Exercise 3: Translation / Fill-in-the-Blank</h1>
+<p>Complete the Spanish translation by filling in the missing words:</p>
+
+<section id="exercise3">
+  <div class="sentence">
+    <strong>English:</strong> First go straight, then turn right.<br>
+    <strong>Spanish:</strong> Primero ___ recto, luego ___ a la derecha.<br>
+    <input type="text" id="blank1" placeholder="missing word">
+    <input type="text" id="blank2" placeholder="missing word">
+  </div>
+
+  <div class="sentence">
+    <strong>English:</strong> The supermarket is next to the pharmacy.<br>
+    <strong>Spanish:</strong> El supermercado está ___ la farmacia.<br>
+    <input type="text" id="blank3" placeholder="missing words">
+  </div>
+
+  <div class="sentence">
+    <strong>English:</strong> Turn left at the corner and go two blocks.<br>
+    <strong>Spanish:</strong> Gire ___ en la esquina y ___ dos cuadras.<br>
+    <input type="text" id="blank4" placeholder="missing word">
+    <input type="text" id="blank5" placeholder="missing word">
+  </div>
+</section>
+
+<button onclick="checkBlanks()">Check Answers</button>
+<button onclick="restartExercise3()">Restart Exercise</button>
+
+<canvas id="confetti"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+<script>
+// Correct answers in order
+const answers3 = {
+  blank1: "siga",
+  blank2: "gire",
+  blank3: "al lado de",
+  blank4: "a la izquierda",
+  blank5: "siga"
+};
+
+function checkBlanks(){
+  let correctCount = 0;
+  let wrongCount = 0;
+
+  for(const id in answers3){
+    const input = document.getElementById(id);
+    if(input.value.toLowerCase().trim() === answers3[id]){
+      correctCount++;
+      input.classList.add('correct');
+      input.classList.remove('wrong');
+      speakSpanish(answers3[id]);
+    } else {
+      wrongCount++;
+      input.classList.add('wrong');
+      input.classList.remove('correct');
+    }
+  }
+
+  if(correctCount === Object.keys(answers3).length){
+    triggerConfetti();
+  }
+
+  alert(`Exercise completed!\nCorrect answers: ${correctCount}\nIncorrect answers: ${wrongCount}`);
+}
+
+function restartExercise3(){
+  for(const id in answers3){
+    const input = document.getElementById(id);
+    input.value = '';
+    input.classList.remove('correct','wrong');
+  }
+}
+
+function speakSpanish(text){
+  if('speechSynthesis' in window){
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'es-ES';
+    speechSynthesis.speak(utter);
+  }
+}
+
+function triggerConfetti(){
+  const myConfetti = confetti.create(document.getElementById('confetti'), { resize:true });
+  myConfetti({ particleCount:200, spread:70, origin:{ y:0.6 } });
+}
+</script>
+
+</body>
+</html>
+<div style="text-align:center; margin-top:1rem;">
+  <a href="exercise1.html"><button>Previous</button></a>
+  <a href="exercise3.html"><button>Next</button></a>
+</div>

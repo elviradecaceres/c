@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Elvira: One Verb at a Time</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #f0f4f8; color: #1e293b; margin:0; padding:0;}
+  header { background: #7c3aed; color: white; padding: 1rem; text-align:center;}
+  header h1 { margin:0; font-size:2rem;}
+  header p { margin:0.2rem 0 0;}
+  main { padding:1rem; max-width:900px; margin:auto; display:flex; flex-direction:column; align-items:center; gap:1rem;}
+  .columns { display:flex; justify-content:center; gap:1rem; flex-wrap:wrap; width:100%;}
+  .column { background:white; padding:1rem; border-radius:12px; box-shadow:0 4px 8px rgba(0,0,0,0.1); display:flex; flex-direction:column; gap:0.5rem; min-width:120px; flex:1; text-align:center;}
+  .column h2 { margin-top:0; font-size:1.3rem;}
+  button.option-btn { padding:0.5rem 1rem; border:none; border-radius:8px; cursor:pointer; background:#e2e8f0; transition: background 0.3s, color 0.3s;}
+  button.option-btn:hover { background:#c084fc; color:white;}
+  button.option-btn.selected { background:#7c3aed; color:white; font-weight:bold;}
+  .submit-btn { background:#22c55e; color:white; padding:0.7rem 1.2rem; font-weight:bold; border-radius:8px; cursor:pointer; margin-top:0.5rem; border:none; transition: background 0.3s;}
+  .submit-btn:hover { background:#16a34a;}
+  .feedback { margin-top:1rem; font-weight:bold; text-align:center; max-width:600px;}
+  .feedback.correct { color:#16a34a;}
+  .feedback.incorrect { color:#ef4444; border:2px solid #ef4444; padding:0.5rem; border-radius:8px; background:#fee2e2;}
+  #analytics { margin-top:0.5rem; font-weight:bold; display:flex; justify-content:space-between; width:100%; max-width:900px; flex-wrap:wrap;}
+</style>
+</head>
+<body>
+<header>
+  <h1>Elvira: en Español</h1>
+  <p>Practice -ar verbs (full conjugations)
+Pick a pronoun and the correct ending</p>
+</header>
+<main>
+  <div class="columns">
+    <div class="column" id="pronounsColumn"><h2>Pronouns</h2></div>
+    <div class="column" id="verbColumn"><h2>Verb</h2></div>
+    <div class="column" id="endingsColumn"><h2>Endings</h2></div>
+  </div>
+  <button class="submit-btn" id="submitBtn">Submit</button>
+  <div class="feedback" id="feedback"></div>
+  <div id="analytics">
+    <div>Timer: <span id="timer">05:00</span></div>
+    <div>Attempts: <span id="attempts">0</span></div>
+    <div>Correct: <span id="correct">0</span></div>
+    <div>Incorrect: <span id="incorrect">0</span></div>
+    <div>Full conjugations: <span id="fullConjugations">0</span></div>
+  </div>
+</main>
+<audio id="happySound" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"></audio>
+
+<script>
+const pronouns = ['yo','tú','él','ella','usted','nosotros','nosotras','vosotros','vosotras','ellos','ellas','ustedes'];
+const verbs = ['habl','estudi','trabaj','escuch','mir','compr','us','visit','llev','viaj','pag','tom','bail','cant','ayud','practic','nad','prepar','enseñ'];
+const endings = ['o','as','a','amos','áis','an'];
+
+let selected = { pronoun: null, ending: null };
+let stats = { attempts:0, correct:0, incorrect:0 };
+let sessionResults = [];
+let fullConjugations = 0;
+let currentVerbIndex = 0;
+let pronounsPracticed = {};
+let timerSeconds = 300; // 5 minutes
+
+const pronounsColumn = document.getElementById('pronounsColumn');
+const verbColumn = document.getElementById('verbColumn');
+const endingsColumn = document.getElementById('endingsColumn');
+const feedbackEl = document.getElementById('feedback');
+const happySound = document.getElementById('happySound');
+const attemptsEl = document.getElementById('attempts');
+const correctEl = document.getElementById('correct');
+const incorrectEl = document.getElementById('incorrect');
+const fullConjugationsEl = document.getElementById('fullConjugations');
+const timerEl = document.getElementById('timer');
+
+function shuffle(array){ return array.sort(()=>Math.random()-0.5); }
+
+function createOptions(container, options, key){
+  container.innerHTML = '';
+  options.forEach(opt=>{
+    const btn=document.createElement('button');
+    btn.textContent=opt;
+    btn.className='option-btn';
+    btn.addEventListener('click',()=>{
+      selected[key]=opt;
+      Array.from(container.children).forEach(b=>b.classList.remove('selected'));
+      btn.classList.add('selected');
+    });
+    container.appendChild(btn);
+  });
+}
+
+function getCorrectEnding(pronoun){
+  switch(pronoun){
+    case 'yo': return 'o';
+    case 'tú': return 'as';
+    case 'él': case 'ella': case 'usted': return 'a';
+    case 'nosotros': case 'nosotras': return 'amos';
+    case 'vosotros': case 'vosotras': return 'áis';
+    case 'ellos': case 'ellas': case 'ustedes': return 'an';
+  }
+}
+
+const engMap={yo:'I',tú:'You (informal)',él:'He',ella:'She',usted:'You (formal)',nosotros:'We',nosotras:'We (fem)',vosotros:'You all (Spain)',vosotras:'You all (Spain fem)',ellos:'They',ellas:'They (fem)',ustedes:'You all'};
+
+function translateSentence(pronoun,verb,ending){ return engMap[pronoun]+' '+verb+ending; }
+
+const endingsExplanation=`• yo -o<br>• tú -as<br>• él/ella/usted -a<br>• nosotros/nosotras -amos<br>• vosotros/vosotras -áis<br>• ellos/ellas/ustedes -an`;
+
+function loadVerb(index){
+  if(index>=verbs.length){
+    feedbackEl.innerHTML=`🎉 Session completed!<br>Full conjugations: ${fullConjugations}<br>Session results: ${JSON.stringify(sessionResults)}`;
+    document.getElementById('submitBtn').disabled=true;
+    pronounsColumn.innerHTML=endingsColumn.innerHTML=verbColumn.innerHTML='';
+    return;
+  }
+  const verb=verbs[index];
+  if(!pronounsPracticed[verb]) pronounsPracticed[verb]=[];
+  const remainingPronouns = pronouns.filter(p=>!pronounsPracticed[verb].includes(p));
+  createOptions(pronounsColumn,remainingPronouns,'pronoun');
+  verbColumn.innerHTML=`<button class="option-btn selected">${verb}</button>`;
+  createOptions(endingsColumn,shuffle([...endings]),'ending');
+  selected={pronoun:null,ending:null};
+  feedbackEl.textContent='';
+}
+
+document.getElementById('submitBtn').addEventListener('click',()=>{
+  if(!selected.pronoun||!selected.ending){
+    feedbackEl.textContent='Please select one pronoun and one ending.';
+    feedbackEl.className='feedback incorrect';
+    return;
+  }
+  stats.attempts++; attemptsEl.textContent=stats.attempts;
+  const verbStem=verbs[currentVerbIndex];
+  const correctEnding=getCorrectEnding(selected.pronoun);
+  const fullVerb=verbStem+correctEnding;
+  pronounsPracticed[verbStem].push(selected.pronoun);
+
+  if(selected.ending===correctEnding){
+    stats.correct++; correctEl.textContent=stats.correct;
+    feedbackEl.innerHTML=`✅ ${selected.pronoun} ${fullVerb}<br><em>English: ${translateSentence(selected.pronoun,verbStem,correctEnding)}</em>`;
+    feedbackEl.className='feedback correct';
+    if('speechSynthesis' in window){
+      const utter=new SpeechSynthesisUtterance(selected.pronoun+' '+fullVerb);
+      utter.lang='es-ES';
+      window.speechSynthesis.speak(utter);
+    }
+    happySound.play();
+  } else {
+    stats.incorrect++; incorrectEl.textContent=stats.incorrect;
+    feedbackEl.innerHTML=`❌ Incorrect.<br>${endingsExplanation}`;
+    feedbackEl.className='feedback incorrect';
+  }
+
+  const verbRemainingPronouns=pronouns.filter(p=>!pronounsPracticed[verbStem].includes(p));
+  if(verbRemainingPronouns.length>0){
+    loadVerb(currentVerbIndex);
+  } else {
+    fullConjugations++;
+    fullConjugationsEl.textContent=fullConjugations;
+    currentVerbIndex++;
+    loadVerb(currentVerbIndex);
+  }
+  sessionResults.push({verb:verbStem, pronoun:selected.pronoun, correct:selected.ending===correctEnding});
+});
+
+// Countdown timer
+let timerInterval=setInterval(()=>{
+  if(timerSeconds<=0){
+    alert(`Time's up! Stats: Attempts:${stats.attempts}, Correct:${stats.correct}, Incorrect:${stats.incorrect}`);
+    timerSeconds=300; // reset 5 minutes
+    stats={attempts:0,correct:0,incorrect:0};
+    attemptsEl.textContent=0; correctEl.textContent=0; incorrectEl.textContent=0;
+  } else {
+    timerSeconds--;
+    let m=Math.floor(timerSeconds/60); let s=timerSeconds%60;
+    timerEl.textContent = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+  }
+},1000);
+
+// initial load
+loadVerb(currentVerbIndex);
+</script>
+</body>
+</html>
+<footer style="text-align:center; margin-top:1rem; font-size:0.8rem; color:gray;">
+  © 2025 Elvira: en Español – All rights reserved
+</footer>
+<div style="text-align:center; margin-top:1rem;">
+  <a href="exercise2.html"><button>Next</button></a>
+</div>
+

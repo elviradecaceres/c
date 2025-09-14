@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Spanish Learning App</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Choose a Lesson</h1>
+  <ul>
+    <li id="ar">
+      <a href="lessons/ar/intro.html">Lesson 1: AR Verbs</a>
+    </li>
+    <li id="er">
+      <a href="lessons/er/intro.html">Lesson 2: ER Verbs</a>
+    </li>
+    <li id="ir">
+      <a href="lessons/ir/intro.html">Lesson 3: IR Verbs</a>
+    </li>
+  </ul>
+
+  <button onclick="localStorage.clear(); location.reload();">
+    Reset Progress
+  </button>
+
+  <script>
+    // Show progress checkmarks
+    if (localStorage.getItem("ar") === "completed") {
+      document.getElementById("ar").innerHTML += " ✅";
+    }
+    if (localStorage.getItem("er") === "completed") {
+      document.getElementById("er").innerHTML += " ✅";
+    }
+    if (localStorage.getItem("ir") === "completed") {
+      document.getElementById("ir").innerHTML += " ✅";
+    }
+  </script>
+</body>
+</html>
